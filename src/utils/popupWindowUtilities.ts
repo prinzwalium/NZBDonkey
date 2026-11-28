@@ -1,6 +1,18 @@
 import { browser } from '#imports'
 import log from '@/services/logger/debugLogger'
 
+let isAndroidPromise: Promise<boolean> | undefined
+
+export function isAndroid(): Promise<boolean> {
+  if (!isAndroidPromise) {
+    isAndroidPromise = browser.runtime
+      .getPlatformInfo()
+      .then((info) => info.os === 'android')
+      .catch(() => false)
+  }
+  return isAndroidPromise
+}
+
 export async function openPopupWindow(source: string): Promise<number> {
   try {
     log.info(`opening popup dialog window with source "${source}"`)
@@ -32,6 +44,8 @@ export async function openPopupWindow(source: string): Promise<number> {
 }
 
 export async function resizePopupWindow(width: number, height: number): Promise<void> {
+  // Android browsers open popups maximized and do not support resizing or positioning windows
+  if (await isAndroid()) return
   let barHeight = window.outerHeight - window.innerHeight
   // There seems to be a bug in Chrome where sometimes outerHeight has a wrong value,
   // lower than innerHeight, resulting in a negative barHeight
@@ -43,16 +57,22 @@ export async function resizePopupWindow(width: number, height: number): Promise<
   const left = screen.availWidth / 2 - width / 2 + (screen as Screen & { availLeft: number }).availLeft
   const top = screen.availHeight / 2 - totalHeight / 2 + (screen as Screen & { availTop: number }).availTop
 
-  const popupWindow = await browser.windows.getCurrent()
-  await browser.windows.update(popupWindow.id as number, {
-    width: Math.round(width),
-    height: Math.round(totalHeight),
-    top: Math.round(top),
-    left: Math.round(left),
-  })
+  try {
+    const popupWindow = await browser.windows.getCurrent()
+    await browser.windows.update(popupWindow.id as number, {
+      width: Math.round(width),
+      height: Math.round(totalHeight),
+      top: Math.round(top),
+      left: Math.round(left),
+    })
+  } catch (e) {
+    const error = e instanceof Error ? e : new Error(String(e))
+    log.warn(`resizing the popup window failed: ${error.message}`)
+  }
 }
 
-export function focusPopupWindow(interval: number) {
+export async function focusPopupWindow(interval: number) {
+  if (await isAndroid()) return
   browser.windows.getCurrent().then((window) => {
     setInterval(async () => {
       const focusedWindow = await browser.windows.getLastFocused()
@@ -73,8 +93,13 @@ export function focusPopupWindow(interval: number) {
  */
 export async function setZoomTo100(): Promise<void> {
   // Get active tab in current window
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
-  if (!tab?.id) return
-  // Apply new zoom
-  await browser.tabs.setZoom(tab.id, 1)
+  try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
+    if (!tab?.id) return
+    // Apply new zoom
+    await browser.tabs.setZoom(tab.id, 1)
+  } catch (e) {
+    const error = e instanceof Error ? e : new Error(String(e))
+    log.warn(`setting the zoom level failed: ${error.message}`)
+  }
 }
