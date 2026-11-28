@@ -56,19 +56,22 @@ function resize() {
   return new Promise<void>((resolve) => {
     setZoomTo100().then(() => {
       setTimeout(async () => {
-        const maxHeight = 800 > screen.availHeight ? screen.availHeight : 800
-        const headerHeight = document.querySelector('header')?.scrollHeight || 0
-        const footerHeight = document.querySelector('footer')?.scrollHeight || 0
-        const availableHeight = maxHeight - headerHeight - footerHeight
-        const content = document.getElementById('content')
-        const contentHeight = content?.scrollHeight || 0
-        const maxContentHeight = contentHeight > availableHeight ? availableHeight : contentHeight
-        if (content) {
-          content.style.maxHeight = `${maxContentHeight}px`
-          content.style.height = `${maxContentHeight}px`
+        try {
+          const maxHeight = 800 > screen.availHeight ? screen.availHeight : 800
+          const headerHeight = document.querySelector('header')?.scrollHeight || 0
+          const footerHeight = document.querySelector('footer')?.scrollHeight || 0
+          const availableHeight = maxHeight - headerHeight - footerHeight
+          const content = document.getElementById('content')
+          const contentHeight = content?.scrollHeight || 0
+          const maxContentHeight = contentHeight > availableHeight ? availableHeight : contentHeight
+          if (content) {
+            content.style.maxHeight = `${maxContentHeight}px`
+            content.style.height = `${maxContentHeight}px`
+          }
+          await resizePopupWindow(640, headerHeight + maxContentHeight + footerHeight)
+        } finally {
+          resolve()
         }
-        await resizePopupWindow(640, headerHeight + maxContentHeight + footerHeight)
-        resolve()
       }, 500)
     })
   })

@@ -84,11 +84,11 @@ function submit() {
 onMounted(() => {
   watch(loaded, () => {
     nextTick(async () => {
-      await resize()
+      await resize().catch((e) => log.warn('first resize of the window failed', e))
       // for some reasons the first resize does not result in correct heights because
       // scrollHeights are not reliable during the first resize even with the additional delay
       nextTick(async () => {
-        await resize(true)
+        await resize(true).catch((e) => log.warn('second resize of the window failed', e))
         overlay.value = false
         focusPopupWindow(5000)
       })
